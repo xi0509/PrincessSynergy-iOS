@@ -160,8 +160,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     # ---------- 静态文件（带 Range，Safari 播音频要靠它） ----------
 
+    @staticmethod
+    def _resolve_case_insensitive(path: Path):
+        """把路径逐段按大小写无关匹配到磁盘上的真实条目，匹配不到返回 None。"""
+        parts = path.parts
+        if not parts:
+            return None
+        current = Path(parts[0])
+        for part in parts[1:]:
+            candidate = current / part
+            if candidate.exists():
+                current = candidate
+                continue
+            try:
+                entries = os.listdir(current)
+            except OSError:
+                return None
+            lowered = part.lower()
+            match = next((name for name in entries if name.lower() == lowered), None)
+            if match is None:
+                return None
+            current = current / match
+        return current if current.exists() else None
+
     def _serve_file(self, head_only: bool = False) -> None:
         path = Path(self.translate_path(self.path))
+        if not path.exists():
+            # 素材里存在大小写与磁盘不一致的引用（例如 model3.json 写 AI_talk.moc3，
+            # 实际文件是 Ai_talk.moc3）。Windows 不区分大小写所以本地看不出来，
+            # 真机 iOS 会 404。这里做一次大小写无关回退，让本机预览与真机行为一致。
+            resolved = self._resolve_case_insensitive(path)
+            if resolved is not None:
+                path = resolved
         if path.is_dir():
             index = path / "index.html"
             if not index.is_file():
