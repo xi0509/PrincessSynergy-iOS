@@ -21,6 +21,19 @@ final class SetupViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.05, green: 0.04, blue: 0.09, alpha: 1)
         buildUI()
+        autoImportDroppedPackage()
+    }
+
+    private var didAutoImport = false
+
+    /// 用爱思助手/文件 App 把 game.zip 丢进 Documents 时自动开始导入，省掉一次点击
+    private func autoImportDroppedPackage() {
+        guard !didAutoImport, !isImporting else { return }
+        let zip = GameLibrary.shared.documents.appendingPathComponent("game.zip")
+        guard FileManager.default.fileExists(atPath: zip.path) else { return }
+        didAutoImport = true
+        statusLabel.text = "发现 Documents/game.zip，自动导入…"
+        importZip(zip)
     }
 
     override var prefersStatusBarHidden: Bool { true }
