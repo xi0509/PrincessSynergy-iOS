@@ -244,12 +244,25 @@ final class LocalHTTPServer {
         var fileURL = decoded.isEmpty ? root.appendingPathComponent("index.html") : root.appendingPathComponent(decoded)
 
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory) else {
-            return notFound(decoded)
+        if !FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory) {
+            // iOS 的 APFS 区分大小写。素材里若存在 "AI_talk.moc3" 这种与磁盘上 "Ai_talk.moc3"
+            // 大小写不一致的引用，在 Windows 上正常、在真机上必然 404（Live2D 就会抛
+            // "null is not an object (mocBytes.byteLength)"）。这里逐段做一次大小写无关回退。
+            guard let resolved = Self.resolveCaseInsensitive(root: root, relative: decoded) else {
+                return notFound(decoded)
+            }
+            fileURL = resolved
+            _ = FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory)
         }
         if isDirectory.boolValue {
-            fileURL = fileURL.appendingPathComponent("index.html")
-            guard FileManager.default.fileExists(atPath: fileURL.path) else { return notFound(decoded) }
+            let indexURL = fileURL.appendingPathComponent("index.html")
+            if FileManager.default.fileExists(atPath: indexURL.path) {
+                fileURL = indexURL
+            } else if let resolved = Self.resolveCaseInsensitive(root: fileURL, relative: "index.html") {
+                fileURL = resolved
+            } else {
+                return notFound(decoded)
+            }
         }
 
         let ext = fileURL.pathExtension.lowercased()
@@ -294,6 +307,26 @@ final class LocalHTTPServer {
     private func notFound(_ path: String) -> HTTPResponse {
         let html = "<!doctype html><meta charset=\"utf-8\"><title>404</title><body style=\"background:#000;color:#f66;font:16px -apple-system\">404 \(path)</body>"
         return HTTPResponse(status: 404, body: Data(html.utf8), contentType: "text/html; charset=utf-8")
+    }
+
+    /// 逐段解析路径，允许与磁盘条目大小写不一致（iOS 文件系统区分大小写，素材里存在
+    /// `AI_talk.moc3` 引用 `Ai_talk.moc3` 这类问题，PC 上不报错，真机上 404）。
+    static func resolveCaseInsensitive(root: URL, relative: String) -> URL? {
+        var current = root
+        for component in relative.split(separator: "/", omittingEmptySubsequences: true) {
+            let name = String(component)
+            let direct = current.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: direct.path) {
+                current = direct
+                continue
+            }
+            guard let entries = try? FileManager.default.contentsOfDirectory(atPath: current.path),
+                  let match = entries.first(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else {
+                return nil
+            }
+            current = current.appendingPathComponent(match)
+        }
+        return FileManager.default.fileExists(atPath: current.path) ? current : nil
     }
 
     // MARK: - 工具
