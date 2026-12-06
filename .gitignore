@@ -1,0 +1,25 @@
+# prepare_game.py / make_zip.py 的产物（1.8GB 起步，绝不提交）
+build/
+GameData/
+*.zip
+*.ipa
+*.app
+
+# XcodeGen 生成，改 project.yml 就够了
+PrincessSynergy.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+
+# python 缓存
+__pycache__/
+*.pyc
+
+
+# 出包产物（make_dist.py 生成）
+dist/

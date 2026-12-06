@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Ad Hoc 分发（需要付费开发者账号，设备 UDID 必须已登记到账号里）
+
+  Xcode 16 起 method 的取值改了名字：
+      app-store  → app-store-connect
+      ad-hoc     → release-testing
+      development→ debugging
+  本文件用新名字；如果你的 Xcode 是 15 或更早，把 release-testing 改成 ad-hoc。
+  不想手改就生成时覆盖：xcodebuild ... -exportOptionsPlist 本文件  METHOD=...
+-->
+<plist version="1.0">
+<dict>
+    <key>method</key>
+    <string>release-testing</string>
+
+    <key>destination</key>
+    <string>export</string>
+
+    <key>signingStyle</key>
+    <string>automatic</string>
+
+    <!-- 换成你自己的 Team ID（开发者网站 Membership 页面能看到，10 位） -->
+    <key>teamID</key>
+    <string>TEAMID1234</string>
+
+    <!-- 这个 app 没用到 iCloud / 推送 / App Groups，不需要额外 entitlements -->
+    <key>stripSwiftSymbols</key>
+    <true/>
+
+    <key>thinning</key>
+    <string>&lt;none&gt;</string>
+
+    <key>uploadSymbols</key>
+    <false/>
+</dict>
+</plist>

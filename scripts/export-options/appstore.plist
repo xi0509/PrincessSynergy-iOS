@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  App Store Connect（上架 + TestFlight 都用这一份）
+
+  destination = upload  → exportArchive 结束后直接上传到 App Store Connect（不用再开 Transporter）
+  destination = export  → 只在本地留一个 ipa，之后用 Organizer / Transporter 手动传
+
+  Xcode ≤15 把 method 改成 app-store。
+-->
+<plist version="1.0">
+<dict>
+    <key>method</key>
+    <string>app-store-connect</string>
+
+    <key>destination</key>
+    <string>upload</string>
+
+    <key>signingStyle</key>
+    <string>automatic</string>
+
+    <key>teamID</key>
+    <string>TEAMID1234</string>
+
+    <key>stripSwiftSymbols</key>
+    <true/>
+
+    <key>uploadSymbols</key>
+    <true/>
+
+    <!-- App Store 上传必须带符号表（崩溃日志要用），所以这里不能关 -->
+    <key>manageAppVersionAndBuildNumber</key>
+    <false/>
+</dict>
+</plist>

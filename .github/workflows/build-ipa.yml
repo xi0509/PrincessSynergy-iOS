@@ -1,0 +1,104 @@
+name: Build unsigned IPA
+
+# 在 GitHub 的 macOS 机器上编译未签名 .ipa，下载后用自己的签名工具装到 iPhone。
+# 触发：仓库 Actions 页面 → build-ipa → Run workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      game_zip_url:
+        description: "可选：预处理后 game.zip 的直链（内嵌进 App，免去首次启动导入）"
+        required: false
+        default: ""
+      run_tests:
+        description: "编译前跑一次 plist 语法检查"
+        type: boolean
+        required: false
+        default: true
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 --version || true
+
+      - name: Install XcodeGen
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Plist syntax check
+        if: ${{ (github.event.inputs.run_tests || 'true') != 'false' }}
+        run: plutil -lint GameApp/Info.plist
+
+      - name: Fetch game data (optional)
+        if: ${{ (github.event.inputs.game_zip_url || '') != '' }}
+        run: |
+          mkdir -p GameData
+          curl -fL --retry 3 --retry-delay 5 -o game.zip "${{ github.event.inputs.game_zip_url }}"
+          ls -lh game.zip
+          unzip -q game.zip -d GameData
+          test -f GameData/www/index.html
+          du -sh GameData
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PrincessSynergy.xcodeproj \
+            -scheme PrincessSynergy \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build | tail -n 60
+
+      - name: Package unsigned ipa
+        run: |
+          APP_DIR=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$APP_DIR"
+          echo "app: $APP_DIR"
+          du -sh "$APP_DIR"
+          rm -rf Payload PrincessSynergy-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_DIR" Payload/
+          zip -qry PrincessSynergy-unsigned.ipa Payload
+          ls -lh PrincessSynergy-unsigned.ipa
+
+      - name: Verify package
+        run: |
+          unzip -l PrincessSynergy-unsigned.ipa | head -n 20
+          APP="Payload/$(ls Payload)"
+          test -f "$APP/Info.plist"
+          test -f "$APP/Assets.car" || echo "::warning::没有 Assets.car，图标可能没进包"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+          if [ -d "$APP/GameData" ]; then du -sh "$APP/GameData"; else echo "未内嵌 GameData（安装后导入 game.zip）"; fi
+
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrincessSynergy-unsigned-ipa
+          path: PrincessSynergy-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error

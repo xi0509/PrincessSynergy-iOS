@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  PrivacyInfo.xcprivacy —— iOS 17 起 App Store 要求随包提供隐私清单。
+
+  本 App 的情况：
+    · 不采集任何用户数据（存档只在沙盒 Documents 与本机 localStorage）
+    · 不做跨 App 跟踪 → NSPrivacyTracking = false
+    · 只用到"文件属性 .size"读取，不涉及 required-reason API 名单里的
+      UserDefaults / 文件时间戳 / 系统启动时间 / 磁盘容量
+  所以下面三组声明都留空。以后如果加了 UserDefaults 存设置、
+  或读了文件修改时间，记得在 NSPrivacyAccessedAPITypes 里补上对应 reason code。
+-->
+<plist version="1.0">
+<dict>
+    <key>NSPrivacyTracking</key>
+    <false/>
+
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array/>
+
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array/>
+</dict>
+</plist>
