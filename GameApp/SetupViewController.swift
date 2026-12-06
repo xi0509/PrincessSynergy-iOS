@@ -113,7 +113,9 @@ final class SetupViewController: UIViewController {
             spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             spinner.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8)
         ])
-        view.addConstraint(stack.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.7, priority: .defaultLow))
+        let preferredWidth = stack.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.7)
+        preferredWidth.priority = .defaultLow
+        preferredWidth.isActive = true
     }
 
     private func makeButton(title: String, primary: Bool) -> UIButton {
